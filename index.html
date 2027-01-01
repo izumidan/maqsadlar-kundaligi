@@ -123,6 +123,7 @@ nav svg{width:24px;height:24px}
 .pickbar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:45;display:flex;justify-content:center;pointer-events:none}
 .pb-in{pointer-events:auto;width:100%;max-width:480px;background:var(--card);border-top:1.5px solid var(--line);padding:10px 18px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 -4px 12px rgba(80,50,20,.08);animation:up .25s ease}
 .pb-in svg{border-radius:8px;flex:none}
+.secgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.secgrid .chip{justify-content:center;padding:0 4px;font-size:14px;white-space:normal;text-align:center;line-height:1.05;min-height:38px}
 .empty{text-align:center;padding:16px 8px;color:var(--tx2)}
 .mute{position:fixed;top:10px;right:10px}
 .drop{animation:rain .85s linear infinite}@keyframes rain{from{transform:translateY(-60px)}to{transform:translateY(120px)}}
@@ -213,7 +214,7 @@ const numIn = v => parseInt(String(v || '').replace(/\D/g, ''), 10) || 0;
 
 /* ---------- ma'lumot ---------- */
 function blank() {
-  return { v: 1, name: '', started: null, cycleStart: null, goals: [], letters: [], trash: [],
+  return { v: 1, name: '', started: null, cycleStart: null, goals: [], letters: [], trash: [], drafts: [],
     rooms: { active: 'kutubxona', owned: ['kutubxona'] }, pals: { sel: 0, owned: [] },
     set: { snd: true, vib: true, hour: 9, partner: '', rem: { morning: true, evening: true, week: true, report: true, deadline: true, money: true } },
     tz: -new Date().getTimezoneOffset(), updated: 0 };
@@ -324,7 +325,7 @@ const TABS = [
   ['xonam', 'Xonam', '<path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/>'],
   ['albom', 'Albom', '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4"/><circle cx="15" cy="9" r="1.5"/>'],
 ];
-const TABOF = { istaklar: 'istaklar', yangi: 'istaklar', buyum: 'istaklar', tahrir: 'istaklar', axlat: 'istaklar', yol: 'yol', quruvchi: 'yol', xaridlar: 'xaridlar', xonam: 'xonam', xonalar: 'xonam', albom: 'albom', xat: 'albom', xatoch: 'albom', xulosa: 'albom' };
+const TABOF = { istaklar: 'istaklar', yangi: 'istaklar', yoz: 'istaklar', ajrat: 'istaklar', buyum: 'istaklar', tahrir: 'istaklar', axlat: 'istaklar', yol: 'yol', quruvchi: 'yol', xaridlar: 'xaridlar', xonam: 'xonam', xonalar: 'xonam', albom: 'albom', xat: 'albom', xatoch: 'albom', xulosa: 'albom' };
 function navHtml() {
   const on = TABOF[route.s];
   if (!on || !S.started) return '';
@@ -349,7 +350,7 @@ ${hdr("Assalomu alaykum!", "Maqsadlar kundaligi")}
 <div class="card" style="display:flex;flex-direction:column;gap:9px">
 <div class="row"><span style="font-size:22px">📝</span><div><b style="font-weight:400;font-size:17px">Istaklar ro'yxati</b><div class="small">Nimani istashingizni bo'limlarga yozasiz</div></div></div>
 <div class="row"><span style="font-size:22px">🏮</span><div><b style="font-weight:400;font-size:17px">A dan B gacha yo'l</b><div class="small">Qadamlarni o'zingiz yozasiz, sanalarni ilova taqsimlaydi</div></div></div>
-<div class="row"><span style="font-size:22px">🫙</span><div><b style="font-weight:400;font-size:17px">Jamg'arma bankasi</b><div class="small">Istalgan summani tashlab, pul yig'asiz</div></div></div>
+<div class="row"><span style="font-size:22px">💰</span><div><b style="font-weight:400;font-size:17px">Jamg'arma bankasi</b><div class="small">Istalgan summani tashlab, pul yig'asiz</div></div></div>
 <div class="row"><span style="font-size:22px">🏠</span><div><b style="font-weight:400;font-size:17px">To'lib boradigan xona</b><div class="small">Har maqsad — bitta buyum. Kutubxona bepul</div></div></div>
 <div class="row"><span style="font-size:22px">🤖</span><div><b style="font-weight:400;font-size:17px">Botdan eslatmalar</b><div class="small">Ertalabki qadam, haftalik hisobot va boshqalar</div></div></div>
 </div>
@@ -363,30 +364,38 @@ V.istaklar = () => {
   const gs = S.goals;
   const doneN = gs.filter(g => g.done).length;
   let body = '';
-  if (!gs.length) {
+  const dr = S.drafts || [], unsorted = dr.filter(x => !x.sec);
+  if (unsorted.length) body += `<div class="card" data-a="go" data-s="ajrat" style="cursor:pointer;background:var(--soft);display:flex;gap:10px;align-items:center"><span style="font-size:24px">🧺</span><div class="grow"><div style="font-size:18px">${unsorted.length} ta istak bo'limini kutmoqda</div><div class="small">Bosing va har birini bo'limga ajrating</div></div><span>›</span></div>`;
+  if (!gs.length && !dr.length) {
     body = `<div class="card empty"><p style="margin:0 0 6px;font-size:19px;color:var(--tx)">Ro'yxat hali bo'sh</p>Avval nimani istashingizni yozing: buyum, pul, o'qish, sog'lik — hammasi mumkin.<div class="ex" style="margin-top:8px">Masalan: <u>Bir oyda 2 ta kitob o'qish</u></div></div>`;
   } else {
     SECS.forEach(sc => {
       const list = gs.filter(g => g.sec === sc.k).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (a.due || '').localeCompare(b.due || ''));
-      if (!list.length) return;
-      body += `<div class="sec-h"><span class="dot" style="background:${sc.c}"></span>${sc.n}<span class="small">· ${list.length}</span></div>`;
-      body += list.map(goalCard).join('');
+      const dl = dr.filter(x => x.sec === sc.k);
+      if (!list.length && !dl.length) return;
+      body += `<div class="sec-h"><span class="dot" style="background:${sc.c}"></span>${sc.n}<span class="small">· ${list.length + dl.length}</span></div>`;
+      body += dl.map(draftCard).join('') + list.map(goalCard).join('');
     });
   }
   return `<div class="wrap">
 ${hdr(`${week()}-hafta · 12 haftalik yil`, "Istaklarim", true)}
-<p class="sub">${gs.length ? `${gs.length} ta istak · ${doneN} tasiga erishildi` : 'Har bir istak — aniq muddatli maqsad.'}</p>
+<p class="sub">${gs.length ? `${gs.length} ta maqsad · ${doneN} tasiga erishildi` : 'Har bir istak — aniq muddatli maqsad.'}${(S.drafts || []).length ? ` · ${S.drafts.length} ta xomaki istak` : ''}</p>
 ${body}
-<button class="btn" data-a="go" data-s="yangi">+ Istak qo'shish</button>
+<button class="btn" data-a="go" data-s="yoz">+ Istaklarni yozish</button>
 ${(S.trash || []).length ? `<div class="card row" data-a="go" data-s="axlat" style="cursor:pointer;padding:10px 14px"><span style="font-size:22px">🗑</span><div class="grow">Axlat qutisi<div class="small">${S.trash.length} ta istak · 30 kun ichida qaytarish mumkin</div></div><span>›</span></div>` : ''}
 ${bulb('moran', "Nega 12 hafta?", "Bir yil juda uzoq tuyuladi, shuning uchun reja ko'pincha oxirgi oylarga qoladi. 12 hafta — qisqa «yil»: har hafta muhim bo'lib qoladi va diqqat tarqalmaydi.", SRC.moran)}
 </div>`;
 };
+function draftCard(x) {
+  const sc = SEC[x.sec] || SEC.boshqa;
+  return `<div class="card goal" data-a="dplan" data-id="${x.id}" style="border-left:6px solid ${sc.c};border-style:dashed;border-left-style:solid;background:#FFFDF6">
+<div class="row"><div class="grow"><div class="t">${esc(x.t)}</div><div class="date">Xomaki istak · muddat va yo'l hali yo'q</div></div><span class="small" style="color:var(--btn);white-space:nowrap">Rejalash ›</span></div></div>`;
+}
 function goalCard(g) {
   const p = Math.round(prog(g) * 100), sc = SEC[g.sec] || SEC.boshqa;
   const left = g.due ? diffDays(today(), g.due) : null;
   const dueTxt = g.done ? `✓ ${fdate(g.done)} da erishildi` : (g.due ? `${fdateY(g.due)}gacha${left != null ? (left >= 0 ? ` · ${left} kun qoldi` : ' · muddat o\'tdi') : ''}` : '');
-  const kindB = g.kind === 'xarid' ? `<span class="badge">🫙 ${som(g.saved)} / ${som(g.price)} so'm</span>` : `<span class="badge">🏮 ${g.steps.filter(s => s.done).length} / ${g.steps.length}</span>`;
+  const kindB = g.kind === 'xarid' ? `<span class="badge">💰 ${som(g.saved)} / ${som(g.price)} so'm</span>` : `<span class="badge">🏮 ${g.steps.filter(s => s.done).length} / ${g.steps.length}</span>`;
   return `<div class="card goal" data-a="open" data-id="${g.id}" style="border-left:6px solid ${sc.c}${g.done ? ';opacity:.75' : ''}">
 <div class="row" style="align-items:flex-start"><div class="grow"><div class="t">${esc(g.title)}</div><div class="date">${dueTxt}</div></div>${g.item != null ? thumb(g.room, g.item, 46, 46, g.done ? '' : 'ghost') : ''}</div>
 <div class="row"><div class="bar grow"><i style="width:${p}%"></i></div>${kindB}</div>
@@ -395,6 +404,28 @@ ${g.note ? `<div class="small" style="white-space:pre-wrap">📝 ${esc(g.note)}<
 </div>`;
 }
 
+V.yoz = () => {
+  const dr = S.drafts || [];
+  return `<div class="wrap">
+${backTop("1-qadam · bo'limlarsiz", "Hamma istaklaringiz")}
+<p class="sub">Boshingizga kelgan hamma istakni yozib chiqing — kichigini ham, kattasini ham. Bo'limlarni keyin tanlaymiz.</p>
+<div class="row"><input class="field grow" id="dr-in" maxlength="80" placeholder="Istagingiz" enterkeyhint="done"><button class="btn sm" data-a="dradd">Qo'shish</button></div>
+${!dr.length ? `<div class="ex" data-a="drex" data-v="Bir oyda 2 ta kitob o'qish">Masalan: <u>Bir oyda 2 ta kitob o'qish</u></div>` : ''}
+${dr.length ? `<div class="card" style="padding:4px 14px">${dr.map((x, i) => `<div class="step"><span class="num">${i + 1}</span><div class="grow" style="font-size:17px">${esc(x.t)}${x.sec ? `<div class="date">${SEC[x.sec].n}</div>` : ''}</div><span class="edit" data-a="drdel" data-id="${x.id}" style="color:#B5482F;font-size:20px">×</span></div>`).join('')}</div>` : ''}
+${bulb('dump', "Nega avval bo'limsiz yozamiz?", "Istaklarni bir vaqtda ham yozib, ham saralasangiz, fikr to'xtab qoladi. Avval hammasini qog'ozga tushirsangiz, bosh bo'shaydi — keyin saralash osonroq.", "Manba: David Allen, «Ishlarni bajarish san'ati» (Getting Things Done)")}
+<button class="btn" data-a="go" data-s="ajrat" ${dr.some(x => !x.sec) ? '' : 'disabled'}>Keyingisi: bo'limlarga ajratish</button>
+</div>`;
+};
+V.ajrat = () => {
+  const dr = (S.drafts || []).filter(x => !x.sec);
+  if (!dr.length) return `<div class="wrap">${backTop("2-qadam", "Bo'limlarga ajratish")}<div class="card empty">Hammasi ajratildi ✓</div><button class="btn" data-a="tab" data-k="istaklar">Istaklarimga qaytish</button></div>`;
+  return `<div class="wrap">
+${backTop(`2-qadam · ${dr.length} ta qoldi`, "Bo'limlarga ajratish")}
+<p class="sub">Har bir istak qaysi bo'limga tegishli? Bittasini bosing.</p>
+${dr.map(x => `<div class="card" style="display:flex;flex-direction:column;gap:8px"><div style="font-size:19px">${esc(x.t)}</div><div class="secgrid">${SECS.map(s => `<span class="chip" data-a="drsec" data-id="${x.id}" data-v="${s.k}"><span style="width:10px;height:10px;border-radius:5px;background:${s.c};border:1px solid var(--tx)"></span>${s.n}</span>`).join('')}</div></div>`).join('')}
+<button class="btn ghostb" data-a="go" data-s="yoz">+ Yana istak yozish</button>
+</div>`;
+};
 V.yangi = p => {
   const d = p.d || (p.d = { title: '', sec: p.kind === 'xarid' ? 'xarid' : 'oqish', kind: p.kind || 'maqsad', due: addDays(today(), 84), why: '', ident: '', price: '' });
   const quick = [['4 hafta', 28], ['12 hafta', 84], ['6 oy', 182]];
@@ -402,9 +433,9 @@ V.yangi = p => {
 ${backTop("Yangi istak", "Nima istaysiz?")}
 <div><p class="label">Istagingiz</p><input class="field" id="f-title" maxlength="80" placeholder="Istagingizni yozing" value="${esc(d.title)}">
 <div class="ex" style="margin-top:6px" data-a="fillex" data-v="${esc(ex(d.sec, 0))}">Masalan: <u>${esc(ex(d.sec, 0))}</u></div></div>
-<div><p class="label">Turi</p><div class="chips"><span class="chip ${d.kind === 'maqsad' ? 'on' : ''}" data-a="dset" data-k="kind" data-v="maqsad">🏮 Maqsad (qadamli)</span><span class="chip ${d.kind === 'xarid' ? 'on' : ''}" data-a="dset" data-k="kind" data-v="xarid">🫙 Jamg'arma (pul yig'ish)</span></div></div>
+<div><p class="label">Turi</p><div class="chips"><span class="chip ${d.kind === 'maqsad' ? 'on' : ''}" data-a="dset" data-k="kind" data-v="maqsad">🏮 Maqsad (qadamli)</span><span class="chip ${d.kind === 'xarid' ? 'on' : ''}" data-a="dset" data-k="kind" data-v="xarid">💰 Jamg'arma (pul yig'ish)</span></div></div>
 ${d.kind === 'xarid' ? `<div><p class="label">Narxi (so'm)</p><input class="field" id="f-price" inputmode="numeric" placeholder="Masalan: 4 500 000" value="${esc(d.price)}"></div>` : ''}
-<div><p class="label">Bo'lim</p><div class="chips">${SECS.map(s => `<span class="chip ${d.sec === s.k ? 'on' : ''}" data-a="dset" data-k="sec" data-v="${s.k}"><span style="width:10px;height:10px;border-radius:5px;background:${s.c};border:1px solid var(--tx)"></span>${s.n}</span>`).join('')}</div></div>
+<div><p class="label">Bo'lim</p><div class="secgrid">${SECS.map(s => `<span class="chip ${d.sec === s.k ? 'on' : ''}" data-a="dset" data-k="sec" data-v="${s.k}"><span style="width:10px;height:10px;border-radius:5px;background:${s.c};border:1px solid var(--tx)"></span>${s.n}</span>`).join('')}</div></div>
 <div><p class="label">Qachongacha?</p><input class="field" type="date" id="f-due" min="${addDays(today(), 1)}" value="${d.due}">
 <div class="chips" style="margin-top:8px">${quick.map(([n, k]) => `<span class="chip" data-a="dset" data-k="due" data-v="${addDays(today(), k)}">${n}</span>`).join('')}</div>
 <div class="small" style="margin-top:6px">${fdateY(d.due)}gacha</div></div>
@@ -546,7 +577,7 @@ ${backTop("Tahrirlash", "Maqsad")}
 <div><p class="label">Nomi</p><input class="field" id="t-title" maxlength="80" value="${esc(g.title)}"></div>
 <div><p class="label">Qachongacha?</p><input class="field" type="date" id="t-due" value="${g.due || ''}"></div>
 ${g.kind === 'xarid' ? `<div><p class="label">Narxi (so'm)</p><input class="field" id="t-price" inputmode="numeric" value="${som(g.price)}"></div>` : ''}
-<div><p class="label">Bo'lim</p><div class="chips">${SECS.map(s => `<span class="chip ${g.sec === s.k ? 'on' : ''}" data-a="tsec" data-id="${g.id}" data-v="${s.k}">${s.n}</span>`).join('')}</div></div>
+<div><p class="label">Bo'lim</p><div class="secgrid">${SECS.map(s => `<span class="chip ${g.sec === s.k ? 'on' : ''}" data-a="tsec" data-id="${g.id}" data-v="${s.k}">${s.n}</span>`).join('')}</div></div>
 <div><p class="label">Nega muhim?</p><textarea class="field" id="t-why" maxlength="300">${esc(g.why || '')}</textarea></div>
 <div><p class="label">Izoh</p><textarea class="field" id="t-note" maxlength="500">${esc(g.note || '')}</textarea></div>
 <button class="btn" data-a="tsave" data-id="${g.id}">Saqlash</button>
@@ -675,7 +706,7 @@ V.xulosa = () => {
   const got = S.goals.filter(inC), stepsN = S.goals.reduce((a, g) => a + g.steps.filter(s => s.done && s.done >= start && s.done <= end).length, 0);
   const saved = S.goals.filter(g => g.kind === 'xarid').reduce((a, g) => a + (g.hist || []).filter(h => h.d >= start && h.d <= end).reduce((x, h) => x + h.a, 0), 0);
   return `<div class="wrap">${backTop("12 haftalik yil", "Xulosa")}
-<div class="grid3">${[['🎯', got.length, 'maqsad'], ['🏮', stepsN, 'fonar'], ['🫙', som(saved), "so'm"]].map(([i, v, t]) => `<div class="card" style="text-align:center;padding:10px 4px"><div style="font-size:22px">${i}</div><div style="font-size:22px">${v}</div><div class="small">${t}</div></div>`).join('')}</div>
+<div class="grid3">${[['🎯', got.length, 'maqsad'], ['🏮', stepsN, 'fonar'], ['💰', som(saved), "so'm"]].map(([i, v, t]) => `<div class="card" style="text-align:center;padding:10px 4px"><div style="font-size:22px">${i}</div><div style="font-size:22px">${v}</div><div class="small">${t}</div></div>`).join('')}</div>
 ${got.length ? `<div class="card" style="padding:6px 14px">${got.map(g => `<div class="step"><div class="grow">✓ ${esc(g.title)}</div><div class="date">${fdate(g.done)}</div></div>`).join('')}</div>` : ''}
 <div class="note"><b>Endi nima?</b>Bir hafta dam oling, keyin yangi 12 haftani boshlang. Tugallanmagan maqsadlar o'z joyida qoladi.<div class="src">${SRC.moran}</div></div>
 <button class="btn" data-a="newcycle">Yangi 12 haftani boshlash</button></div>`;
@@ -775,13 +806,22 @@ A.bset = el => { SND.chip(); route.p.room = el.dataset.room; route.p.sel = null;
 A.bpick = el => { SND.star(); route.p.sel = +el.dataset.i; render(); };
 A.yangi3 = () => {
   const p = route.p, d = p.d; if (!d) return;
+  if (d.draftId) S.drafts = (S.drafts || []).filter(x => x.id !== d.draftId);
   const g = { id: uid(), title: d.title, sec: d.sec, kind: d.kind, due: d.due, why: d.why, ident: d.ident, note: '', created: today(), done: null,
     room: p.room || S.rooms.active, item: p.sel, A: '', steps: [], obs: [], price: numIn(d.price), saved: 0, hist: [] };
   S.goals.push(g); save(); SND.success(); stack = [];
-  if (g.kind === 'xarid') { route = { s: 'xaridlar', p: { id: g.id } }; render(); toast("Jamg'arma qo'shildi 🫙"); }
+  if (g.kind === 'xarid') { route = { s: 'xaridlar', p: { id: g.id } }; render(); toast("Jamg'arma qo'shildi 💰"); }
   else { route = { s: 'istaklar', p: {} }; go('quruvchi', { id: g.id }); }
 };
 const G = el => S.goals.find(x => x.id === el.dataset.id);
+A.dradd = () => { const i = $('#dr-in'), t = i.value.trim(); if (!t) { SND.unstar(); i.focus(); return; }
+  (S.drafts = S.drafts || []).push({ id: uid(), t, sec: null }); save(); SND.pop(); render(); const n = $('#dr-in'); if (n) n.focus(); };
+A.drex = el => { SND.chip(); const i = $('#dr-in'); if (i) { i.value = el.dataset.v; i.focus(); } };
+A.drdel = el => { S.drafts = S.drafts.filter(x => x.id !== el.dataset.id); save(); SND.paper(); render(); };
+A.drsec = el => { const x = S.drafts.find(q => q.id === el.dataset.id); if (!x) return; x.sec = el.dataset.v; save(); SND.star(); render();
+  if (!S.drafts.some(q => !q.sec)) { SND.success(); toast("Hammasi bo'limlarga ajratildi ✓"); stack = []; route = { s: 'istaklar', p: {} }; render(); } };
+A.dplan = el => { const x = (S.drafts || []).find(q => q.id === el.dataset.id); if (!x) return; SND.tap();
+  go('yangi', { d: { title: x.t, sec: x.sec, kind: x.sec === 'xarid' ? 'xarid' : 'maqsad', due: addDays(today(), 84), why: '', ident: '', price: '', draftId: x.id } }); };
 const ST = (g, el) => g.steps.find(s => s.id === el.dataset.s);
 A.sadd = el => {
   const g = G(el), i = $('#q-step'); if (!g || !i) return;
@@ -929,7 +969,7 @@ document.addEventListener('click', e => {
   const f = A[el.dataset.a]; if (f) f(el, e);
 });
 document.addEventListener('change', e => { if (e.target.id === 'f-due' && route.s === 'yangi') { readYangi(); render(); } });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'q-step') { const b = document.querySelector('[data-a=sadd]'); if (b) b.click(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'dr-in') { A.dradd(); return; } if (e.key === 'Enter' && e.target.id === 'q-step') { const b = document.querySelector('[data-a=sadd]'); if (b) b.click(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) rainStop(); else render(); });
 
 /* ---------- ishga tushirish ---------- */
